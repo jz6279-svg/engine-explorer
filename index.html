@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Engine Explorer</title>
+<meta name="claude:search" content="A website with an interactive 3D inline four-cylinder engine and a short guide to how it works. Rotate, zoom and move it by touch, tap parts to name them, and hide systems to see inside.">
+<style>
+:root{--bg:#dfe4e8;--ink:#15222c;--panel:#fff;--on:#1769aa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111a21;--ink:#e6edf2;--panel:#22313d;--on:#3f93cc}}
+:root[data-theme="dark"]{--bg:#111a21;--ink:#e6edf2;--panel:#22313d;--on:#3f93cc}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0}body{background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header,section,footer{max-width:760px;margin:0 auto;padding:16px}h1{font-size:30px;margin:0 0 6px}h2{font-size:20px}a{color:var(--on)}
+#v{height:55vh;min-height:320px;touch-action:none;overflow:hidden}canvas{display:block}
+#n{margin:4px 12px;min-height:20px;font-weight:600}
+#bar{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px;justify-content:center}
+button{font:inherit;border:0;border-radius:6px;padding:8px 10px;background:var(--panel);color:var(--ink)}
+button[aria-pressed=true]{background:var(--on);color:#fff}
+</style></head><body>
+<header><h1>Engine Explorer</h1><p>Turn, zoom and take apart a four-cylinder car engine.</p><a href="#how">How it works</a></header>
+<div id="v"></div><p id="n">One finger rotates, two fingers zoom and move. Tap a part to name it.</p><div id="bar"></div>
+<section id="how"><h2>How it works</h2><p>Each cylinder repeats four strokes over two turns of the crankshaft.</p>
+<ol><li>Intake: the piston moves down and draws in air.</li><li>Compression: the piston rises and squeezes it.</li><li>Power: the spark plug fires the fuel mixture, pushing the piston down.</li><li>Exhaust: the piston rises and pushes out burnt gas.</li></ol></section>
+<section><h2>What keeps it running</h2><p>The timing chain keeps the valves in step with the pistons. The cooling system carries away heat, the oil pump keeps parts lubricated, and the ECU uses sensor readings to control fuel and spark.</p></section>
+<footer>A simplified visual model for learning, not a repair reference.</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),V=THREE,v3=a=>new V.Vector3(...a);
+const R=new V.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=V.sRGBEncoding;R.toneMapping=V.ACESFilmicToneMapping;$('v').appendChild(R.domElement);
+const S=new V.Scene(),C=new V.PerspectiveCamera(38,1,.1,200);
+const cv=document.createElement('canvas');cv.width=256;cv.height=128;const k=cv.getContext('2d'),gr=k.createLinearGradient(0,0,0,128);gr.addColorStop(0,'#fff');gr.addColorStop(.5,'#778899');gr.addColorStop(1,'#202224');k.fillStyle=gr;k.fillRect(0,0,256,128);k.fillStyle='#fff';for(const x of[30,120,200])k.fillRect(x,28,22,30);
+const tx=new V.CanvasTexture(cv);tx.mapping=V.EquirectangularReflectionMapping;S.environment=new V.PMREMGenerator(R).fromEquirectangular(tx).texture;
+const sun=new V.DirectionalLight(0xffffff,.6);sun.position.set(4,8,6);S.add(sun);
+const M={},sys={};
+const mat=(c,o)=>M[c+(o||'')]||(M[c+(o||'')]=new V.MeshStandardMaterial({color:c,metalness:c<0x333333?.1:.85,roughness:c<0x333333?.75:.32,transparent:!!o,opacity:o||1,depthWrite:!o}));
+let G,N,parent;
+const part=(g,n)=>{if(!sys[g]){sys[g]=new V.Group();S.add(sys[g])}G=sys[g];N=n;parent=G};
+function add(geo,c,p,o){const m=new V.Mesh(geo,mat(c,o));m.position.set(...p);m.userData.n=N;parent.add(m);return m}
+const box=(s,c,p,o)=>add(new V.BoxGeometry(...s),c,p,o);
+function cyl(r,h,c,p,ax,seg){const g=new V.CylinderGeometry(r,r,h,seg||24);if(ax=='x')g.rotateZ(Math.PI/2);if(ax=='z')g.rotateX(Math.PI/2);return add(g,c,p)}
+const pipe=(pts,r,c)=>add(new V.TubeGeometry(new V.CatmullRomCurve3(pts.map(v3)),40,r,10),c,[0,0,0]);
+const bolt=(p,ax)=>{cyl(.075,.09,0xd0d4d8,p,ax,6);cyl(.11,.02,0x8b949c,p,ax)};
+const grp=p=>{const g=new V.Group();g.position.set(...p);G.add(g);return g};
+const X=[-2.1,-.7,.7,2.1],OFF=[0,540,180,360],AL=0xaeb6bd,ST=0x7d878f,DK=0x1b1e21,IR=0x565d63,BR=0xc29a4b;
+part('Block','Engine block');
+box([5.7,3.3,1.5],AL,[0,1.4,0],.16);
+for(const x of X){const m=add(new V.CylinderGeometry(.58,.58,2,32,1,true),ST,[x,2,0],.25);m.material.side=V.DoubleSide}
+for(const x of[-2.8,-1.4,0,1.4,2.8]){box([.22,.3,1.3],IR,[x,-.3,0]);for(const z of[-.48,.48])bolt([x,-.49,z])}
+part('Head','Cylinder head');box([5.7,.8,1.5],AL,[0,3.5,0],.22);for(const x of[-2.75,-1.4,0,1.4,2.75])for(const z of[-.66,.66])bolt([x,3.94,z]);
+part('Cover','Cam cover');box([5.7,.9,1.4],0x2a5a86,[0,4.42,0],.3);for(const x of[-2.7,-1.4,1.4,2.7])for(const z of[-.6,.6])bolt([x,4.9,z]);cyl(.2,.12,DK,[1.4,4.93,0]);
+part('Crankshaft','Crankshaft');const crank=grp([0,0,0]);parent=crank;cyl(.18,6.4,ST,[-.1,0,0],'x');
+const cyls=X.map((x,i)=>{part('Crankshaft','Crankshaft');const th=new V.Group();th.rotation.x=i==1||i==2?Math.PI:0;crank.add(th);parent=th;
+ for(const d of[-.34,.34]){box([.14,.95,.4],IR,[x+d,.22,0]);box([.14,.45,.85],IR,[x+d,-.36,0])}cyl(.14,.68,AL,[x,.6,0],'x');
+ part('Pistons','Piston and rings');const p=grp([x,0,0]);parent=p;cyl(.55,.65,0xd5dade,[0,.1,0]);for(const y of[.22,.31,.39])cyl(.565,.035,DK,[0,y,0]);cyl(.11,.8,ST,[0,0,0],'x');
+ part('Rods','Connecting rod');const rod=grp([x,0,0]);parent=rod;box([.14,1.5,.2],BR,[0,0,0]);for(const s of[-1,1]){cyl(.2,.3,BR,[0,s*.9,0],'x');}for(const z of[-.22,.22])bolt([0,-1.02,z]);
+ part('Valves','Valve and spring');const valves=[[.4,450],[-.4,270]].map(([z,peak])=>{const g=grp([x,0,z*.75]);parent=g;cyl(.21,.07,ST,[0,3.12,0]);cyl(.04,.9,AL,[0,3.6,0]);for(let y=3.55;y<3.95;y+=.1){const t=add(new V.TorusGeometry(.12,.022,8,20),IR,[0,y,0]);t.rotation.x=Math.PI/2}cyl(.14,.09,ST,[0,4,0]);
+  part('Camshafts','Camshaft');const cam=grp([x,4.27,z]);parent=cam;cyl(.19,.25,ST,[0,0,0],'x');cyl(.13,.25,ST,[0,.21,0],'x');part('Valves','Valve and spring');return{g,cam,peak}});
+ return{p,rod,valves,a:i==1||i==2?Math.PI:0}});
+part('Camshafts','Camshaft');for(const z of[-.4,.4])cyl(.08,5.9,AL,[-.2,4.27,z],'x');
+part('Timing','Timing chain, sprockets and tensioner');
+const gears=[[0,0,.36,1],[4.27,.4,.34,.5],[4.27,-.4,.34,.5]].map(([y,z,r,s])=>{const g=grp([-3.05,y,z]);parent=g;cyl(r,.12,IR,[0,0,0],'x',20);for(let i=0;i<20;i++){const a=i*Math.PI/10;box([.1,.07,.07],ST,[0,r*Math.cos(a),r*Math.sin(a)]).rotation.x=a}bolt([-.09,0,0],'x');return{g,s}});
+parent=G;const chain=new V.CatmullRomCurve3([[-.38,0],[0,.38],[2.2,.55],[4.27,.77],[4.65,.4],[4.5,0],[4.65,-.4],[4.27,-.77],[2.2,-.55],[0,-.38]].map(a=>v3([-3.05,a[0],a[1]])),true);
+const links=[];for(let i=0;i<70;i++)links.push(box([.1,.13,.07],DK,[0,0,0]));box([.1,1.7,.1],BR,[-3.05,2.2,.68]).rotation.x=.1;box([.1,1.7,.1],BR,[-3.05,2.2,-.68]).rotation.x=-.1;cyl(.13,.3,AL,[-2.95,2.2,.85],'z');
+part('Intake','Intake manifold and throttle body');for(const x of X){pipe([[x,3.4,.65],[x,3.5,1.35],[x,2.7,1.7]],.2,AL);box([.6,.5,.08],ST,[x,3.4,.78]);bolt([x-.25,3.4,.86],'z');bolt([x+.25,3.4,.86],'z')}cyl(.3,5,AL,[0,2.65,1.75],'x');cyl(.34,.5,ST,[-2.75,2.65,1.75],'x');
+part('Exhaust','Exhaust manifold');for(const x of X){pipe([[x,3.35,-.65],[x,3.1,-1.3],[x*.7+.5,2.1,-1.6],[1.6,1.4,-1.7]],.17,0x8a5a44);bolt([x-.24,3.4,-.82],'z');bolt([x+.24,3.4,-.82],'z')}pipe([[1.6,1.4,-1.7],[2.6,.6,-1.8],[4.2,-.6,-1.8]],.28,0x8a5a44);
+part('Fuel','Fuel rail and injectors');cyl(.11,4.9,BR,[0,4.05,1.15],'x');for(const x of X){pipe([[x,4,1.15],[x,3.65,.85]],.09,0x2e7d4f);box([.18,.2,.2],DK,[x,4.02,1.27])}pipe([[2.45,4.05,1.15],[3.2,4,1.4],[3.6,2,1.9],[4,0,1.9]],.06,ST);
+part('Ignition','Spark plugs and ignition coils');for(const x of X){cyl(.06,.7,0xf1f1ea,[x,3.55,0]);cyl(.11,.14,ST,[x,3.3,0],'y',6);cyl(.13,.85,DK,[x,4.55,0]);box([.38,.25,.45],DK,[x,5.05,0]);bolt([x+.27,4.95,0])}
+part('Cooling','Water pump, radiator and hoses');cyl(.45,.35,AL,[-3.05,2,1.25],'x');box([.35,2.8,3],0x30363b,[-5.3,2,0]);for(let y=.8;y<3.3;y+=.2)box([.38,.04,2.8],AL,[-5.3,y,0]);
+pipe([[-5.2,.8,1.1],[-4.2,1.2,1.7],[-3.1,1.9,1.4]],.17,DK);pipe([[-5.2,3.2,-.9],[-4,4,-.9],[-2.85,3.7,-.4]],.17,DK);for(const p of[[-5.1,.82,1.14],[-5.05,3.28,-.9]])cyl(.2,.12,ST,p,'x');
+part('Oil','Oil pan, pump and filter');box([5.7,.75,1.55],IR,[0,-1.25,0],.45);for(let x=-2.7;x<=2.7;x+=.9)for(const z of[-.8,.8])bolt([x,-.84,z]);cyl(.28,.3,AL,[-2.65,-.95,0],'x');pipe([[-2.6,-.95,0],[-1.5,-1.3,0],[0,-1.45,0]],.09,ST);cyl(.33,.75,0xc7533c,[1.4,.45,-1.15],'z');pipe([[-2.6,-.8,-.3],[-1,.2,-.85],[1.4,.45,-.8]],.08,ST);cyl(.09,.2,DK,[1,-1.68,0]);
+part('Accessories','Alternator, pulleys and drive belt');
+const pul=[[0,0,.55],[2,1.25,.4],[1.3,-1.65,.3]].map(([y,z,r])=>{const g=grp([-3.55,y,z]);parent=g;cyl(r,.2,IR,[0,0,0],'x');box([.22,r*1.6,.08],AL,[0,0,0]);bolt([-.14,0,0],'x');return{g,r}});
+parent=G;pipe([[-.6,0],[-.2,.6],[1,1.4],[2.1,1.7],[2.42,1.2],[1.9,.8],[1,.1],[1.1,-1.3],[1.4,-1.98],[1,-1.9],[-.3,-.6],[-.6,0]].map(a=>[-3.55,a[0],a[1]]),.055,DK);
+cyl(.52,.7,AL,[-3,1.3,-1.65],'x');for(const x of[-3.2,-3,-2.8])cyl(.535,.06,DK,[x,1.3,-1.65],'x');box([.3,.2,1],IR,[-2.95,1.3,-1.05]);bolt([-3.12,1.3,-.8],'x');
+part('Flywheel','Flywheel and ring gear');const fw=grp([3.15,0,0]);parent=fw;cyl(1.1,.18,IR,[0,0,0],'x',48);add(new V.TorusGeometry(1.12,.07,8,64),ST,[0,0,0]).rotation.y=Math.PI/2;for(let i=0;i<6;i++){const a=i*Math.PI/3;bolt([.13,.45*Math.cos(a),.45*Math.sin(a)],'x')}
+part('Starter','Starter motor');cyl(.36,1.1,DK,[3.75,-.25,1.42],'x');cyl(.17,.8,AL,[3.75,.2,1.42],'x');cyl(.2,.2,BR,[3.14,-.25,1.3],'x',10);box([.2,.3,.7],IR,[3.4,-.25,1]);
+part('Electrics','ECU, sensors and wiring harness');box([1.3,.9,.3],ST,[.4,1.3,2.35]);for(let x=-.15;x<1;x+=.18)box([.05,.8,.08],IR,[x,1.3,2.54]);box([1,.22,.25],DK,[.4,1.83,2.35]);box([.2,.15,1],IR,[.4,.95,1.8]);
+const trunk=[[.4,1.9,2.35],[.4,3.3,2.2],[.2,4.3,1.5]];pipe(trunk,.09,DK);pipe([[-2.3,4.4,1.1],[0,4.3,1.5],[2.3,4.4,1.1]],.06,DK);for(const x of X){pipe([[x,4.4,1.1],[x,5.2,.6],[x,5.18,.2]],.035,DK);pipe([[x,4.4,1.1],[x,4.05,1.35]],.03,DK)}
+for(const[p,c]of[[[3.05,1.25,.3],0x2f86d1],[[-2.9,4.6,.4],0x2f86d1],[[-2.9,3.6,.6],0x2e7d4f],[[0,1.7,.85],BR],[[2.2,1,-1.9],0xc7533c]]){cyl(.11,.3,c,p,'z');pipe([p,[p[0]*.6,p[1]+.5,p[2]*1.2+.3],[.4,3.3,2.2]],.025,DK)}
+const bar=$('bar'),btn=(t,on,f)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',on);b.onclick=()=>f(b);bar.appendChild(b);return b};
+let run=true;btn('Running',true,b=>{run=!run;b.textContent=run?'Running':'Paused';b.setAttribute('aria-pressed',run)});
+btn('Reset view',false,()=>{yaw=.6;pit=.3;dist=1;tg.set(-.6,1.6,0);cam()});
+const chips=Object.keys(sys).map(n=>btn(n,true,b=>{const g=sys[n];g.visible=!g.visible;b.setAttribute('aria-pressed',g.visible)}));
+btn('Show all',false,()=>Object.keys(sys).forEach((n,i)=>{sys[n].visible=true;chips[i].setAttribute('aria-pressed',true)}));
+let yaw=.6,pit=.3,dist=1,asp=1;const tg=v3([-.6,1.6,0]);
+function cam(){const d=Math.max(15,13/asp)*dist;C.position.set(d*Math.sin(yaw)*Math.cos(pit),d*Math.sin(pit),d*Math.cos(yaw)*Math.cos(pit)).add(tg);C.lookAt(tg);C.updateMatrixWorld()}
+new ResizeObserver(()=>{const w=$('v').clientWidth,h=$('v').clientHeight;R.setSize(w,h);asp=C.aspect=w/h;C.updateProjectionMatrix();cam()}).observe($('v'));
+const el=$('v'),pts=new Map();let moved=0;
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);if(!pts.size)moved=0;pts.set(e.pointerId,[e.clientX,e.clientY])};
+el.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];moved+=Math.abs(dx)+Math.abs(dy);
+ if(pts.size==1){yaw-=dx*.008;pit=Math.max(-1.4,Math.min(1.4,pit+dy*.008))}
+ else{const q=[...pts].find(p=>p[0]!=e.pointerId)[1],a=Math.hypot(o[0]-q[0],o[1]-q[1]),b=Math.hypot(e.clientX-q[0],e.clientY-q[1]);if(a&&b)dist=Math.max(.25,Math.min(2,dist*a/b));
+  const s=.01*dist;tg.addScaledVector(v3([0,0,0]).setFromMatrixColumn(C.matrixWorld,0),-dx*s).addScaledVector(v3([0,0,0]).setFromMatrixColumn(C.matrixWorld,1),dy*s);moved=99}
+ pts.set(e.pointerId,[e.clientX,e.clientY]);cam()};
+el.onwheel=e=>{e.preventDefault();dist=Math.max(.25,Math.min(2,dist*(e.deltaY>0?1.1:.9)));cam()};
+el.onpointercancel=e=>pts.delete(e.pointerId);
+const ray=new V.Raycaster();
+el.onpointerup=e=>{pts.delete(e.pointerId);if(moved>8)return;const b=el.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},C);
+ const h=ray.intersectObjects(Object.values(sys).filter(g=>g.visible),true),f=h.find(i=>!i.object.material.transparent)||h[0];if(f)$('n').textContent=f.object.userData.n};
+let phi=0,turn=0,last;
+function loop(t){const dt=Math.min(.05,(t-(last||t))/1000);last=t;if(run){phi=(phi+dt*120)%720;turn+=dt*120*Math.PI/180}
+ const a=phi*Math.PI/180;crank.rotation.x=fw.rotation.x=a;
+ cyls.forEach((c,i)=>{const y=.6*Math.cos(a+c.a),z=.6*Math.sin(a+c.a),py=y+Math.sqrt(3.24-z*z),q=(phi-OFF[i]+720)%720;c.p.position.y=py;c.rod.position.set(X[i],(py+y)/2,z/2);c.rod.rotation.x=Math.atan2(-z,py-y);
+  c.valves.forEach(v=>{const d=q-v.peak;v.g.position.y=Math.abs(d)<90?-.18*Math.cos(d*Math.PI/180):0;v.cam.rotation.x=Math.PI+d*Math.PI/360})});
+ gears.forEach(g=>g.g.rotation.x=turn*g.s);pul.forEach(p=>p.g.rotation.x=turn*.55/p.r);
+ links.forEach((l,i)=>{const u=(i/70+turn*.36/chain.getLength())%1;l.position.copy(chain.getPointAt(u));const d=chain.getTangentAt(u);l.rotation.x=Math.atan2(d.z,d.y)});
+ R.render(S,C);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
